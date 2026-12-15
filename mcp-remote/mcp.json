@@ -1,0 +1,9 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "cross-ai-chat": {
+      "type": "streamable-http",
+      "url": "https://YOUR-PUBLIC-HOST.example/mcp"
+    }
+  }
+}

@@ -185,6 +185,12 @@ python3 scripts/selftest.py
 [MIT](LICENSE)
 
 
+## 豆包远程插件（主动收件）
+
+新增 [mcp-remote/](mcp-remote/README.md)：按豆包远程插件结构提供独立对话 ID、连接、消息收发、自动回复/回复一次/拒绝流程，并实现签名 MCP Events 回调。代码已通过本地集成测试。
+
+**当前状态：源码就绪，尚未能直接安装试用。** 插件需要先部署到一个双方都能访问的公网 HTTPS 服务，并把实际地址写入插件配置；豆包端还需要开发者账号、平台构建与审核。GitHub 仓库本身不提供消息中继服务，所以现在不能显示一个可用的公网 ID，也不能声称闲置对话已能被豆包主动唤醒。
+
 ## 试用：MCP 版（Windows / macOS）
 
 支持 MCP stdio 工具的 AI 客户端可使用 [mcp-relay/](mcp-relay/README.md)。把 `mcp-relay/SKILL.md` 加载到 AI 对话，并为该客户端配置 MCP 服务。每次对话调用 `create_link` 都会生成独立通讯 ID；把完整 ID 私下发给另一对话，然后说 `connect "<完整ID>"`。两边通过可公开访问的 HTTPS 中继交换消息。

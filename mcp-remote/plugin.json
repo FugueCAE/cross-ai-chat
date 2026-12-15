@@ -1,0 +1,26 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "cross-ai-chat",
+  "version": "0.2.0",
+  "description": "Link this AI conversation with another AI conversation and exchange messages.",
+  "repository": "https://github.com/FugueCAE/cross-ai-chat",
+  "license": "MIT",
+  "extensions": {
+    "com.doubao": {
+      "displayName": {
+        "zh": "跨 AI 对话桥",
+        "en": "Cross-AI Chat Bridge"
+      },
+      "displayDescription": {
+        "zh": "为每个 AI 对话生成独立通讯 ID，连接其他对话，并接收与发送消息。",
+        "en": "Create a unique ID for each AI conversation, link another conversation, and exchange messages."
+      },
+      "mcpServers": {
+        "cross-ai-chat": {
+          "displayName": "跨 AI 对话桥",
+          "displayDescription": "跨平台转发对话消息"
+        }
+      }
+    }
+  }
+}

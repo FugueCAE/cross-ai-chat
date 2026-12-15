@@ -1,0 +1,32 @@
+# Python 缓存与虚拟环境
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# 运行时会话数据（由本地 data-dir 生成，不提交）
+config.json
+inbox.jsonl
+outbox.jsonl
+sent.log
+notes.md
+bridge.status.json
+.last_read
+
+# 凭据与环境变量
+*.token
+*.secret
+.env
+.env.*
+
+# 系统与编辑器
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# 临时与日志
+*.log
+*.tmp
+tmp/

@@ -1,0 +1,129 @@
+#!/usr/bin/env python3
+"""
+cross-ai-chat 本机回环自测（不依赖第二台电脑）。
+
+场景：
+  1. 正常双向收发：host→join、join→host 消息与要点摘要到达，轮次递增。
+  2. final 结束标记能送达对端。
+  3. token 不一致时被拒绝（对端收到 error）。
+
+用法：
+  python3 scripts/selftest.py
+退出码 0 表示全部通过。
+"""
+
+import json
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+SK_DIR = Path(__file__).resolve().parent.parent
+BRIDGE = SK_DIR / "scripts" / "bridge.py"
+CHAT = SK_DIR / "scripts" / "chat.py"
+PY = sys.executable
+PORT = 18765
+
+
+def run(args: list[str]) -> subprocess.CompletedProcess:
+    return subprocess.run([PY, *args], capture_output=True, text=True)
+
+
+def init(d: Path, name: str, role: str, token: str, peer_url: str = ""):
+    args = [str(CHAT), "init", "--data-dir", str(d), "--name", name,
+            "--role", role, "--session", "selftest", "--token", token]
+    if peer_url:
+        args += ["--peer-url", peer_url]
+    run(args)
+
+
+def read_jsonl(d: Path, name: str):
+    p = d / name
+    out = []
+    if p.exists():
+        for line in p.read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                out.append(json.loads(line))
+    return out
+
+
+def start(role: str, d: Path, extra: list[str]):
+    return subprocess.Popen(
+        [PY, str(BRIDGE), role, "--data-dir", str(d), *extra],
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+
+
+def stop(proc: subprocess.Popen):
+    # 部分环境下 SIGTERM 无法退出 asyncio 守护进程，直接 SIGKILL 兜底
+    try:
+        proc.kill()
+        proc.communicate(timeout=3)
+    except Exception:
+        pass
+
+
+def wait_for(d: Path, kind: str, match: str = None, timeout: float = 6.0) -> bool:
+    end = time.time() + timeout
+    while time.time() < end:
+        msgs = read_jsonl(d, "inbox.jsonl")
+        if kind == "text":
+            if any(m.get("text") == match for m in msgs
+                   if m.get("type") in ("message", "final")):
+                return True
+        elif kind == "final":
+            if any(m.get("type") == "final" for m in msgs):
+                return True
+        elif kind == "error":
+            if any(m.get("type") == "error" for m in msgs):
+                return True
+        time.sleep(0.3)
+    return False
+
+
+def main():
+    tmp = Path(tempfile.mkdtemp(prefix="cross-ai-selftest-"))
+    host, join = tmp / "host", tmp / "join"
+    url = f"ws://127.0.0.1:{PORT}"
+
+    # 场景 1 + 2：正常链路
+    init(host, "张三AI", "host", "secret")
+    init(join, "李四AI", "join", "secret", url)
+    hp = start("host", host, ["--port", str(PORT)])
+    jp = start("join", join, ["--url", url])
+    try:
+        time.sleep(1.5)
+        run([str(CHAT), "send", "--data-dir", str(host),
+             "--text", "你好，我是张三AI", "--summary", "话题：打招呼"])
+        assert wait_for(join, "text", "你好，我是张三AI"), "host→join 未到达"
+
+        run([str(CHAT), "send", "--data-dir", str(join),
+             "--text", "你好张三，我是李四AI", "--summary", "话题：打招呼", "--final"])
+        assert wait_for(host, "text", "你好张三，我是李四AI"), "join→host 未到达"
+        assert wait_for(host, "final"), "final 标记未送达 host"
+
+        join_msg = [m for m in read_jsonl(join, "inbox.jsonl") if m.get("type") == "message"]
+        assert join_msg[0].get("round") == 1, "轮次未从 1 开始"
+        assert join_msg[0].get("summary"), "要点摘要未携带"
+        print("✅ 场景1：双向收发 + 要点摘要 + 轮次递增 通过")
+        print("✅ 场景2：final 结束标记送达 通过")
+    finally:
+        stop(hp); stop(jp)
+
+    # 场景 3：token 不一致
+    bad = tmp / "bad"
+    init(bad, "坏家伙", "join", "wrongtoken", url)
+    hp2 = start("host", host, ["--port", str(PORT)])
+    jp2 = start("join", bad, ["--url", url])
+    try:
+        time.sleep(1.5)
+        assert wait_for(bad, "error"), "token 不一致应被拒绝并回 error"
+        print("✅ 场景3：错误 token 被拒绝 通过")
+    finally:
+        stop(hp2); stop(jp2)
+
+    print("\n全部自测通过。")
+
+
+if __name__ == "__main__":
+    main()

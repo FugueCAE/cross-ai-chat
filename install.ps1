@@ -36,11 +36,12 @@ $Py = Resolve-Python
 if (-not $Target) {
     $candidates = @(
         $env:DOUBAO_USER_SKILLS,
-        (Join-Path $env:APPDATA "DoubaoWork\Default\.doubaowork\agent_mode\workspace\.user_skills"),
-        (Join-Path $env:LOCALAPPDATA "DoubaoWork\Default\.doubaowork\agent_mode\workspace\.user_skills"),
+        (Join-Path $env:LOCALAPPDATA "DoubaoWork\User Data\Default\.doubaowork\agent_mode\workspace\.user_skills"),
+        (Join-Path $env:APPDATA "DoubaoWork\User Data\Default\.doubaowork\agent_mode\workspace\.user_skills"),
         (Join-Path $env:USERPROFILE ".doubao\agent_mode\workspace\.user_skills")
     ) | Where-Object { $_ -and (Test-Path $_) }
-    if ($candidates) { $Target = $candidates[0] }
+    $candidates = @($candidates)
+    if ($candidates.Count -gt 0) { $Target = $candidates[0] }
 }
 
 if (-not $Target) {
@@ -52,27 +53,39 @@ $Dest = Join-Path $Target "cross-ai-chat"
 Write-Host "仓库目录：$RepoDir"
 Write-Host "安装目标：$Dest"
 
+# 脚本已位于安装目录时，避免把源目录当作旧版本先删除
+$same = $false
+try {
+    $same = ([System.IO.Path]::GetFullPath($RepoDir).TrimEnd('\') `
+        -eq [System.IO.Path]::GetFullPath($Dest).TrimEnd('\'))
+} catch {}
+
 New-Item -ItemType Directory -Force -Path $Target | Out-Null
-if (Test-Path $Dest) {
-    Write-Host "目标已存在，先移除旧版本：$Dest"
-    Remove-Item -Recurse -Force $Dest
-}
 
-if ($Link) {
-    try {
-        New-Item -ItemType SymbolicLink -Path $Dest -Target $RepoDir | Out-Null
-        Write-Host "已建立软链。"
-    } catch {
-        Write-Host "软链创建失败（Windows 需管理员或开发者模式），改为复制。" -ForegroundColor Yellow
-        $Link = $false
+if ($same) {
+    Write-Host "脚本已位于安装目录，跳过文件复制。"
+} else {
+    if (Test-Path $Dest) {
+        Write-Host "目标已存在，先移除旧版本：$Dest"
+        Remove-Item -Recurse -Force $Dest
     }
-}
 
-if (-not $Link) {
-    New-Item -ItemType Directory -Force -Path $Dest | Out-Null
-    Copy-Item -Path (Join-Path $RepoDir "*") -Destination $Dest -Recurse -Force
-    Get-ChildItem -Path $Dest -Recurse -Directory -Filter "__pycache__" | Remove-Item -Recurse -Force
-    Write-Host "已复制文件。"
+    if ($Link) {
+        try {
+            New-Item -ItemType SymbolicLink -Path $Dest -Target $RepoDir | Out-Null
+            Write-Host "已建立软链。"
+        } catch {
+            Write-Host "软链创建失败（Windows 需管理员或开发者模式），改为复制。" -ForegroundColor Yellow
+            $Link = $false
+        }
+    }
+
+    if (-not $Link) {
+        New-Item -ItemType Directory -Force -Path $Dest | Out-Null
+        Copy-Item -Path (Join-Path $RepoDir "*") -Destination $Dest -Recurse -Force
+        Get-ChildItem -Path $Dest -Recurse -Directory -Filter "__pycache__" | Remove-Item -Recurse -Force
+        Write-Host "已复制文件。"
+    }
 }
 
 if (-not $NoDeps) {

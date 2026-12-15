@@ -87,6 +87,26 @@ def wait_for(d: Path, kind: str, match: str = None, timeout: float = 6.0) -> boo
     return False
 
 
+def read_status(d: Path) -> dict:
+    p = d / "bridge.status.json"
+    if not p.exists():
+        return {}
+    try:
+        return json.loads(p.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
+def wait_connected(d: Path, timeout: float = 8.0) -> bool:
+    """轮询守护进程状态，直到 state=connected（冷启动较慢的平台也能等待就绪）。"""
+    end = time.time() + timeout
+    while time.time() < end:
+        if read_status(d).get("state") == "connected":
+            return True
+        time.sleep(0.2)
+    return False
+
+
 def main():
     tmp = Path(tempfile.mkdtemp(prefix="cross-ai-selftest-"))
     host, join = tmp / "host", tmp / "join"
@@ -98,7 +118,8 @@ def main():
     hp = start("host", host, ["--port", str(PORT)])
     jp = start("join", join, ["--url", url])
     try:
-        time.sleep(1.5)
+        if not (wait_connected(host) and wait_connected(join)):
+            raise AssertionError("连接未在超时内建立")
         run([str(CHAT), "send", "--data-dir", str(host),
              "--text", "你好，我是张三AI", "--summary", "话题：打招呼"])
         assert wait_for(join, "text", "你好，我是张三AI"), "host→join 未到达"
@@ -122,7 +143,7 @@ def main():
     hp2 = start("host", host, ["--port", str(PORT)])
     jp2 = start("join", bad, ["--url", url])
     try:
-        time.sleep(1.5)
+        wait_connected(host)
         assert wait_for(bad, "error"), "token 不一致应被拒绝并回 error"
         print("✅ 场景3：错误 token 被拒绝 通过")
     finally:

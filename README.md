@@ -34,10 +34,10 @@ cross-ai-chat/
 ### 前置要求
 
 - Python 3（3.9+）
-- Git（Windows 用 Git for Windows）
+- Git（可选；未装 Git 时可用下面的 ZIP 下载方式）
 - 依赖 `websockets`（安装脚本会自动装）
 
-> 三个 Python 脚本只用标准库 + `websockets`，路径与编码均做跨平台处理，Linux / macOS / Windows 均可运行。
+> 三个 Python 脚本只用标准库 + `websockets`，路径与编码均做跨平台处理，Linux / macOS / Windows 均可运行。已在 Windows（Python 3.13）实测通过回环自测。
 
 ### 方式一：一键脚本（推荐）
 
@@ -76,9 +76,8 @@ powershell -ExecutionPolicy Bypass -File install.ps1
 1. 定位本机 `user_skills` 目录（与 `.skills` 同级的 `.user_skills` 文件夹）：
    - Linux：`~/.doubao/agent_mode/workspace/.user_skills`
    - macOS：`~/Library/Application Support/DoubaoWork/Default/.doubaowork/agent_mode/workspace/.user_skills`
-   - Windows（候选，按实际客户端目录为准）：
-     - `%APPDATA%\DoubaoWork\Default\.doubaowork\agent_mode\workspace\.user_skills`
-     - `%USERPROFILE%\.doubao\agent_mode\workspace\.user_skills`
+   - Windows（实测）：`%LOCALAPPDATA%\DoubaoWork\User Data\Default\.doubaowork\agent_mode\workspace\.user_skills`
+     - 备选：`%APPDATA%\DoubaoWork\User Data\Default\.doubaowork\agent_mode\workspace\.user_skills`
 
    若自动探测不到，在客户端数据目录下搜索 `.user_skills` 文件夹即可。
 
@@ -93,6 +92,23 @@ git clone https://github.com/FugueCAE/cross-ai-chat.git <user_skills>/cross-ai-c
 ```bash
 python3 -m pip install websockets
 python3 <user_skills>/cross-ai-chat/scripts/selftest.py
+```
+
+### 方式三：未装 Git（下载 ZIP）
+
+在没有 Git 的机器上，直接下载仓库 ZIP 解压：
+
+- 浏览器打开 `https://github.com/FugueCAE/cross-ai-chat/archive/refs/heads/main.zip`，解压后把 `cross-ai-chat-main` 文件夹复制到上一步的 `user_skills` 目录，改名 `cross-ai-chat`。
+- 或 PowerShell：
+
+```powershell
+$dst = "<user_skills 目录>"
+$zip = Join-Path $env:TEMP "cross-ai-chat.zip"
+Invoke-WebRequest "https://codeload.github.com/FugueCAE/cross-ai-chat/zip/refs/heads/main" -OutFile $zip
+Expand-Archive $zip -DestinationPath $env:TEMP -Force
+Copy-Item (Join-Path $env:TEMP "cross-ai-chat-main") (Join-Path $dst "cross-ai-chat") -Recurse -Force
+python -m pip install websockets
+python (Join-Path $dst "cross-ai-chat\scripts\selftest.py")
 ```
 
 重新加载豆包/AI 后技能即生效。

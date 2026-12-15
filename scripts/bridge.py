@@ -315,9 +315,10 @@ class Bridge:
 
 
 def cmd_status(data_dir: Path) -> int:
-    bridge = Bridge(data_dir)
-    st = json.loads(bridge.status_path.read_text(encoding="utf-8")) \
-        if bridge.status_path.exists() else {}
+    # 只读状态文件，不实例化 Bridge，避免构造函数把状态覆写为 closed
+    st_path = data_dir / "bridge.status.json"
+    st = json.loads(st_path.read_text(encoding="utf-8")) if st_path.exists() \
+        else {"state": "not-started"}
     print(json.dumps(st, ensure_ascii=False, indent=2))
     return 0
 

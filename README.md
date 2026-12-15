@@ -183,3 +183,11 @@ python3 scripts/selftest.py
 ## 许可
 
 [MIT](LICENSE)
+
+
+## 试用：MCP 版（Windows / macOS）
+
+支持 MCP stdio 工具的 AI 客户端可使用 [mcp-relay/](mcp-relay/README.md)。把 `mcp-relay/SKILL.md` 加载到 AI 对话，并为该客户端配置 MCP 服务。每次对话调用 `create_link` 都会生成独立通讯 ID；把完整 ID 私下发给另一对话，然后说 `connect "<完整ID>"`。两边通过可公开访问的 HTTPS 中继交换消息。
+
+消息会在 AI 客户端调用 `receive_message` 时进入当前对话；通用 MCP 协议无法在对话完全空闲时主动插入新一轮。想在等待期间看到新消息，可让客户端保持一次接收调用运行；实际等待方式取决于 AI 客户端。
+

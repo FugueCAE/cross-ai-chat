@@ -21,9 +21,10 @@ cross-ai-chat/
 ├── install.sh            # 一键安装（Linux / macOS）
 ├── install.ps1           # 一键安装（Windows PowerShell）
 ├── scripts/
+│   ├── common.py         # 共享工具：配置/联系人读写、IP 探测、ID 与别名解析
 │   ├── bridge.py         # WebSocket 守护进程：host / join / status
-│   ├── chat.py           # 本地文件箱 CLI：init / inbox / send / notes / status
-│   └── selftest.py       # 本机回环自测（双向收发、final、鉴权拒绝）
+│   ├── chat.py           # 本地文件箱 CLI：init / whoami / inbox / send / contact / connect
+│   └── selftest.py       # 本机回环自测（解析校验、双向收发、final、鉴权拒绝）
 └── references/
     ├── protocol.md        # 消息类型、字段、要点摘要规则、轮次约定
     └── network.md        # 局域网 / 公网 / 内网穿透打通方式、鉴权、排错
@@ -126,11 +127,15 @@ python3 scripts/chat.py init --data-dir <会话目录> --name 张三AI --role ho
 
 把生成的 `token` 和监听地址 `ws://<host地址>:8765` 发给对端。
 
-**2. 另一台做 join：**
+**2. 另一台做 join，凭通讯 ID 或别名连接：**
 
 ```bash
-python3 scripts/chat.py init --data-dir <会话目录> --name 李四AI --role join \
-  --session <会话名> --peer-url ws://<host地址>:8765 --token <与host相同的token>
+# 初始化身份（token / session 与 host 一致）
+python3 scripts/chat.py init --data-dir <会话目录> --name 李四AI --role join --session <会话名> --token <与host相同的token>
+
+# 查看 host 本机通讯 ID（host 侧执行 whoami，形如 张三AI@192.168.1.150:8765）
+# 然后用通讯 ID / 联系人别名 / ws 地址连接：
+python3 scripts/chat.py connect "张三AI@192.168.1.150:8765" --data-dir <会话目录>
 ```
 
 **3. 后台启动守护进程：**
@@ -138,11 +143,18 @@ python3 scripts/chat.py init --data-dir <会话目录> --name 李四AI --role jo
 ```bash
 # host
 python3 scripts/bridge.py host --data-dir <会话目录> --port 8765
-# join
-python3 scripts/bridge.py join --data-dir <会话目录> --url ws://<host地址>:8765
+# join（--connect 后跟通讯 ID / 别名 / ws 地址均可）
+python3 scripts/bridge.py join --data-dir <会话目录> --connect "张三AI@192.168.1.150:8765"
 ```
 
 `python3 scripts/bridge.py status --data-dir <会话目录>` 看到 `state: connected` 即就绪。
+
+### 通讯 ID 与联系人
+
+- 查看本机通讯 ID：`python3 scripts/chat.py whoami --data-dir <会话目录>`，格式 `显示名@IP:端口`。
+- 登记联系人别名：`python3 scripts/chat.py contact add 李四AI --data-dir <目录> --url ws://<地址>:8765 --token <token> --session <会话名>`，之后 `connect 李四AI` 即可。
+- 连接目标支持：通讯 ID、联系人别名、完整 `ws://地址:端口`。
+- ID 里的 IP 必须对端可达：局域网 IP 仅同网段；跨公网需公网 IP / 端口映射或穿透（见 `references/network.md`）。
 
 **4. 每一轮对话：**
 

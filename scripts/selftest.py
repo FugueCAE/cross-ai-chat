@@ -19,6 +19,8 @@ import tempfile
 import time
 from pathlib import Path
 
+import common
+
 try:
     sys.stdout.reconfigure(encoding="utf-8")
     sys.stderr.reconfigure(encoding="utf-8")
@@ -108,15 +110,31 @@ def wait_connected(d: Path, timeout: float = 8.0) -> bool:
 
 
 def main():
+    # 解析单元校验：ws 地址 / 通讯 ID / 联系人别名
+    cfg = {"token": "secret", "session": "selftest"}
+    contacts = {
+        "李四": {"url": "ws://127.0.0.1:18765", "token": "secret",
+                "session": "selftest", "name": "李四AI"}
+    }
+    t1 = common.parse_target("ws://127.0.0.1:18765", cfg, contacts)
+    t2 = common.parse_target("李四AI@127.0.0.1:18765", cfg, contacts)
+    t3 = common.parse_target("李四", cfg, contacts)
+    assert t1["url"] == "ws://127.0.0.1:18765"
+    assert t2["url"] == "ws://127.0.0.1:18765"
+    assert t3["url"] == "ws://127.0.0.1:18765" and t3["name"] == "李四AI"
+    print("✅ 解析校验：ws 地址 / 通讯 ID / 别名 均可识别")
+
     tmp = Path(tempfile.mkdtemp(prefix="cross-ai-selftest-"))
     host, join = tmp / "host", tmp / "join"
     url = f"ws://127.0.0.1:{PORT}"
 
-    # 场景 1 + 2：正常链路
+    # 场景 1 + 2：正常链路（join 通过联系人别名 --connect 接入）
     init(host, "张三AI", "host", "secret")
     init(join, "李四AI", "join", "secret", url)
+    run([str(CHAT), "contact", "add", "李四", "--data-dir", str(join),
+         "--url", url, "--token", "secret", "--session", "selftest", "--name", "李四AI"])
     hp = start("host", host, ["--port", str(PORT)])
-    jp = start("join", join, ["--url", url])
+    jp = start("join", join, ["--connect", "李四"])
     try:
         if not (wait_connected(host) and wait_connected(join)):
             raise AssertionError("连接未在超时内建立")

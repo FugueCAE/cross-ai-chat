@@ -3,11 +3,14 @@
 cross-ai-chat 本地文件箱 CLI。
 
 本机 AI Agent 通过本脚本与 bridge.py 守护进程交换消息，不直接操作网络：
-  init    初始化会话目录与身份配置
-  inbox   查看对端发来的消息（--unread 仅看未读）
-  send    把本轮发言写入待发箱（bridge 守护进程会自动发出）
-  notes   查看 / 维护本地要点笔记（只存要点，不传完整历史）
-  status  查看桥接状态
+  init     初始化会话目录与身份配置
+  whoami   显示本机通讯 ID（显示名@IP:端口）与当前对端
+  inbox    查看对端发来的消息（--unread 仅看未读）
+  send     把本轮发言写入待发箱（bridge 守护进程会自动发出）
+  contact  维护联系人别名（别名 → 连接地址 / token / session）
+  connect  按别名或通讯 ID 连接对端（写入配置，供 bridge join 上线）
+  notes    查看 / 维护本地要点笔记（只存要点，不传完整历史）
+  status   查看桥接状态
 
 消息默认只携带“本轮发言原文 + 一段要点摘要”，不同步完整对话历史。
 """
@@ -19,6 +22,8 @@ import sys
 import time
 import uuid
 from pathlib import Path
+
+import common
 
 try:
     sys.stdout.reconfigure(encoding="utf-8")
@@ -36,6 +41,8 @@ NOTES_TEMPLATE = """# 对话要点（本地维护，不外传完整历史）
 - 待决问题：
 - 最近更新：
 """
+
+DEFAULT_PORT = 8765
 
 
 def now_ts() -> float:
@@ -56,6 +63,8 @@ def load_jsonl(path: Path) -> list[dict]:
             continue
     return items
 
+
+# ---------- init ----------
 
 def cmd_init(args) -> int:
     d = Path(args.data_dir)
@@ -101,6 +110,8 @@ def _max_round(inbox: list[dict], outbox: list[dict]) -> int:
     return r
 
 
+# ---------- inbox ----------
+
 def cmd_inbox(args) -> int:
     d = Path(args.data_dir)
     inbox = load_jsonl(d / "inbox.jsonl")
@@ -138,6 +149,8 @@ def cmd_inbox(args) -> int:
     return 0
 
 
+# ---------- send ----------
+
 def cmd_send(args) -> int:
     d = Path(args.data_dir)
     cfg_path = d / "config.json"
@@ -170,6 +183,102 @@ def cmd_send(args) -> int:
         print("本轮为结束标记（final）。")
     return 0
 
+
+# ---------- whoami ----------
+
+def cmd_whoami(args) -> int:
+    d = Path(args.data_dir)
+    cfg = common.load_config(d)
+    name = cfg.get("name", "本机AI")
+    role = cfg.get("role", "join")
+    ips = common.detect_ipv4()
+    ip = ips[0] if ips else "127.0.0.1"
+    port = DEFAULT_PORT
+    peer_name = cfg.get("peer_name") or "（尚未握手）"
+    peer_url = cfg.get("peer_url", "")
+
+    self_id = common.target_to_id(name, ip, port)
+    print(f"本机通讯 ID：{self_id}")
+    print(f"  显示名：{name}")
+    print(f"  本机地址：{', '.join(ips) if ips else '127.0.0.1'}")
+    print(f"  监听端口：{port}")
+    print(f"  会话 session：{cfg.get('session', 'default')}")
+    print(f"  当前对端：{peer_name} {peer_url}")
+
+    if role == "host":
+        print("  角色：host（服务端）。把上面的通讯 ID 发给对方，对方 connect 该 ID 即可接入。")
+    else:
+        print("  角色：join（客户端，主动连接）。若要反向被接入，需先由本机起 host 监听。")
+    return 0
+
+
+# ---------- contact ----------
+
+def cmd_contact(args) -> int:
+    d = Path(args.data_dir)
+    contacts = common.load_contacts(d)
+
+    if args.contact_action == "list":
+        if not contacts:
+            print("（暂无联系人）")
+            return 0
+        for alias, c in contacts.items():
+            print(f"· {alias}  →  {c.get('url', '')}  （session={c.get('session', '')}）")
+        return 0
+
+    if args.contact_action == "rm":
+        if args.alias in contacts:
+            contacts.pop(args.alias)
+            common.save_contacts(d, contacts)
+            print(f"已删除联系人：{args.alias}")
+        else:
+            print(f"联系人不存在：{args.alias}")
+            return 1
+        return 0
+
+    # add
+    cfg = common.load_config(d)
+    c = {
+        "name": args.name or args.alias,
+        "url": args.url,
+        "token": args.token or cfg.get("token", ""),
+        "session": args.session or cfg.get("session", ""),
+    }
+    contacts[args.alias] = c
+    common.save_contacts(d, contacts)
+    print(f"已保存联系人：{args.alias}  →  {args.url}")
+    return 0
+
+
+# ---------- connect ----------
+
+def cmd_connect(args) -> int:
+    d = Path(args.data_dir)
+    cfg = common.load_config(d)
+    contacts = common.load_contacts(d)
+    try:
+        target = common.parse_target(args.spec, cfg, contacts)
+    except ValueError as exc:
+        print(f"解析连接目标失败：{exc}", file=sys.stderr)
+        return 1
+
+    patch = {"peer_url": target["url"]}
+    if target.get("token"):
+        patch["token"] = target["token"]
+    if target.get("session"):
+        patch["session"] = target["session"]
+    if target.get("name"):
+        patch["peer_name"] = target["name"]
+    common.save_config(d, patch)
+
+    print(f"已连接目标：{target['url']}")
+    print(f"  会话 session：{patch.get('session', cfg.get('session', ''))}")
+    print("启动 join 守护进程后即上线：")
+    print(f"  python3 scripts/bridge.py join --data-dir <dir> --connect \"{args.spec}\"")
+    return 0
+
+
+# ---------- notes / status ----------
 
 def cmd_notes(args) -> int:
     d = Path(args.data_dir)
@@ -224,6 +333,22 @@ def main() -> None:
     p_send.add_argument("--final", action="store_true", help="结束本轮对话")
     p_send.add_argument("--round", type=int, default=0)
 
+    p_who = sub.add_parser("whoami")
+    p_who.add_argument("--data-dir", required=True)
+
+    p_contact = sub.add_parser("contact")
+    p_contact.add_argument("--data-dir", required=True)
+    p_contact.add_argument("contact_action", choices=["list", "add", "rm"])
+    p_contact.add_argument("alias", nargs="?", default="")
+    p_contact.add_argument("--url", default="")
+    p_contact.add_argument("--token", default="")
+    p_contact.add_argument("--session", default="")
+    p_contact.add_argument("--name", default="")
+
+    p_conn = sub.add_parser("connect")
+    p_conn.add_argument("spec", help="通讯 ID（名@IP:端口）、联系人别名，或 ws://地址:端口")
+    p_conn.add_argument("--data-dir", required=True)
+
     p_notes = sub.add_parser("notes")
     p_notes.add_argument("--data-dir", required=True)
 
@@ -235,6 +360,9 @@ def main() -> None:
         "init": cmd_init,
         "inbox": cmd_inbox,
         "send": cmd_send,
+        "whoami": cmd_whoami,
+        "contact": cmd_contact,
+        "connect": cmd_connect,
         "notes": cmd_notes,
         "status": cmd_status,
     }[args.command](args)

@@ -26,6 +26,8 @@ import sys
 import time
 from pathlib import Path
 
+import common
+
 try:
     sys.stdout.reconfigure(encoding="utf-8")
     sys.stderr.reconfigure(encoding="utf-8")
@@ -334,7 +336,9 @@ def main() -> None:
 
     p_join = sub.add_parser("join", help="作为客户端连接对端")
     p_join.add_argument("--data-dir", required=True)
-    p_join.add_argument("--url", required=True, help="对端 ws://host:port")
+    p_join.add_argument("--url", default="", help="对端 ws://host:port")
+    p_join.add_argument("--connect", default="",
+                        help="通讯 ID（名@IP:端口）、联系人别名，或 ws://地址:端口")
 
     p_status = sub.add_parser("status", help="查看状态")
     p_status.add_argument("--data-dir", required=True)
@@ -345,12 +349,39 @@ def main() -> None:
     if args.command == "status":
         sys.exit(cmd_status(data_dir))
 
+    join_url = ""
+    if args.command == "join":
+        cfg = common.load_config(data_dir)
+        contacts = common.load_contacts(data_dir)
+        spec = args.connect or args.url
+        if spec:
+            try:
+                target = common.parse_target(spec, cfg, contacts)
+            except ValueError as exc:
+                print(f"解析连接目标失败：{exc}", file=sys.stderr)
+                sys.exit(1)
+            patch = {"peer_url": target["url"]}
+            if target.get("token"):
+                patch["token"] = target["token"]
+            if target.get("session"):
+                patch["session"] = target["session"]
+            if target.get("name"):
+                patch["peer_name"] = target["name"]
+            common.save_config(data_dir, patch)
+            join_url = target["url"]
+        else:
+            join_url = cfg.get("peer_url", "")
+        if not join_url:
+            print("未提供连接目标：用 --connect / --url，或在 config.json 配置 peer_url",
+                  file=sys.stderr)
+            sys.exit(1)
+
     bridge = Bridge(data_dir)
     try:
         if args.command == "host":
             asyncio.run(bridge.run_host(args.host, args.port))
         elif args.command == "join":
-            asyncio.run(bridge.run_join(args.url))
+            asyncio.run(bridge.run_join(join_url))
     except KeyboardInterrupt:
         print("\n已停止桥接。", flush=True)
 

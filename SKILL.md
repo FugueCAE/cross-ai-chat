@@ -1,6 +1,6 @@
 ---
 name: cross-ai-chat
-description: "让两台各自装有豆包/AI 的电脑通过 WebSocket 长连接互相对话：一台做 host 监听、一台做 join 接入，双方交换发言与要点摘要（不传完整历史），由本机 AI 理解对方消息并生成回复。当用户需要：两个 AI / 两个对话之间跨网络互通、把对方接口地址发来后自动轮替对话、两台电脑联机让 AI 结对讨论或互相问答、搭建基于 WebSocket 的双端聊天桥接时使用。"
+description: "让两台各自装有豆包/AI 的电脑通过 WebSocket 长连接互相对话：一台做 host 监听、一台做 join 接入，凭本机通讯 ID（显示名@IP:端口）或联系人别名 connect 接入，双方交换发言与要点摘要（不传完整历史），由本机 AI 理解对方消息并生成回复。当用户需要：两个 AI / 两个对话之间跨网络互通、把对方通讯 ID 发来后自动轮替对话、两台电脑联机让 AI 结对讨论或互相问答、搭建基于 WebSocket 的双端聊天桥接时使用。"
 ---
 
 # Cross AI Chat（双机 AI 对话桥接）
@@ -31,6 +31,59 @@ python3 scripts/selftest.py
 
 - **host**：监听端口，等待对端接入；**join**：连接 host 地址。
 - 网络可达方式（局域网直连 / 公网 IP / 内网穿透）详见 `references/network.md`。先在同局域网或本机回环测通，再跨网。
+
+## 通讯 ID 与连接对端
+
+### 查看本机通讯 ID
+
+```bash
+python3 scripts/chat.py whoami --data-dir <dir>
+```
+
+输出形如：
+
+```
+本机通讯 ID：张三AI@192.168.1.150:8765
+  显示名：张三AI
+  本机地址：192.168.1.150
+  监听端口：8765
+  会话 session：demo
+  当前对端：（尚未握手）
+```
+
+- 通讯 ID 格式：`显示名@IP:端口`。把这个 ID 发给对方，对方用它接入。
+- ID 里的 IP 必须是对端可达的地址：局域网 IP 仅同网段可达；跨公网需公网 IP / 端口映射或内网穿透（见 `references/network.md`）。
+
+### 登记联系人（可选，便于用别名连接）
+
+```bash
+# 登记一个别名，保存对端地址 / token / session
+python3 scripts/chat.py contact add 李四AI --data-dir <dir> \
+  --url ws://192.168.1.230:8765 --token <共享token> --session <会话名> --name 李四AI
+
+python3 scripts/chat.py contact list --data-dir <dir>   # 查看联系人
+python3 scripts/chat.py contact rm 李四AI --data-dir <dir>
+```
+
+### 连接对端
+
+`connect` 支持三种写法：通讯 ID、联系人别名、完整 `ws://地址:端口`：
+
+```bash
+# 按通讯 ID 连接
+python3 scripts/chat.py connect "张三AI@192.168.1.150:8765" --data-dir <dir>
+
+# 按联系人别名连接
+python3 scripts/chat.py connect 李四AI --data-dir <dir>
+```
+
+连接目标写入本地配置后，启动 join 守护进程即上线：
+
+```bash
+python3 scripts/bridge.py join --data-dir <dir> --connect "张三AI@192.168.1.150:8765"
+```
+
+> `--connect` 可直接跟通讯 ID / 别名 / ws 地址；守护进程会解析并回填配置。已登记联系人时，别名即可连接。
 
 ## 首次搭建（每台各执行一次）
 

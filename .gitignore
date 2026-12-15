@@ -6,6 +6,7 @@ venv/
 
 # 运行时会话数据（由本地 data-dir 生成，不提交）
 config.json
+contacts.json
 inbox.jsonl
 outbox.jsonl
 sent.log

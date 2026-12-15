@@ -119,7 +119,7 @@ For a client that accepts standard MCP stdio server configuration, use an entry 
 }
 ```
 
-The bridge MCP tools are `create_link`, `connect`, `send_message`, `receive_message`, and `disconnect`. A connected conversation checks for messages when the host invokes `receive_message`; use a wait of up to 25 seconds. Standard MCP cannot inject a new turn into an idle chat window. To see a received message inside the AI conversation, that app must run the receiving tool during an active turn or provide its own background event feature.
+The bridge MCP tools are `create_link`, `connect`, `send_message`, `receive_message`, and `disconnect`. A connected conversation checks for messages when the host invokes `receive_message`; each wait can last up to 25 seconds. For a live exchange, the skill waits again after each sent message while the user wants to continue, so received text returns into the active conversation. Standard MCP cannot inject a new turn into an idle chat window. To see a message while the AI chat is idle, that app must provide its own background event feature.
 
 ## Limits
 

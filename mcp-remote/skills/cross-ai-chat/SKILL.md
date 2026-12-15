@@ -24,7 +24,7 @@ When an event arrives, immediately call `read_pending_messages`, then show the s
 
 On the first incoming message, present these three choices and wait for the user's choice:
 
-1. **自动回复** — save automatic-reply mode. For each later incoming message, use the current conversation context to draft a relevant reply, send it to the peer with `send_message`, and show both the received message and sent reply in this chat.
+1. **自动回复** — save automatic-reply mode, reply to the message that prompted this choice, then reply to later incoming messages using the current conversation context. Show each received message and sent reply in this chat.
 2. **回复一次** — reply to this incoming message once, then return to asking the user what to do with each later message. Do not send more than one reply under this choice.
 3. **拒绝** — send one polite refusal to the sender immediately, then disconnect this link. A refusal is still sent even though the user rejected the conversation. Use `reject_message` so the send and disconnect happen together.
 

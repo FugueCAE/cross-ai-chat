@@ -18,7 +18,8 @@
 ```
 cross-ai-chat/
 ├── SKILL.md              # 技能定义与对话工作流（豆包加载入口）
-├── install.sh            # 一键安装到本机 user_skills 目录
+├── install.sh            # 一键安装（Linux / macOS）
+├── install.ps1           # 一键安装（Windows PowerShell）
 ├── scripts/
 │   ├── bridge.py         # WebSocket 守护进程：host / join / status
 │   ├── chat.py           # 本地文件箱 CLI：init / inbox / send / notes / status
@@ -33,39 +34,61 @@ cross-ai-chat/
 ### 前置要求
 
 - Python 3（3.9+）
+- Git（Windows 用 Git for Windows）
 - 依赖 `websockets`（安装脚本会自动装）
+
+> 三个 Python 脚本只用标准库 + `websockets`，路径与编码均做跨平台处理，Linux / macOS / Windows 均可运行。
 
 ### 方式一：一键脚本（推荐）
 
-克隆后在仓库目录执行：
+先克隆仓库：
 
 ```bash
 git clone https://github.com/FugueCAE/cross-ai-chat.git
 cd cross-ai-chat
+```
+
+按系统执行对应脚本：
+
+**Linux / macOS（bash）**
+
+```bash
 bash install.sh
 ```
 
-脚本会自动探测本机 `user_skills` 目录并复制技能；可用选项：
+**Windows（PowerShell）**
 
-| 选项 | 作用 |
-|---|---|
-| `--target <dir>` | 显式指定 `user_skills` 目录，跳过自动探测 |
-| `--link` | 用软链代替复制，便于 `git pull` 更新 |
-| `--no-deps` | 跳过安装 `websockets` |
-| `--no-selftest` | 跳过回环自测 |
+```powershell
+powershell -ExecutionPolicy Bypass -File install.ps1
+```
+
+脚本会自动探测本机 `user_skills` 目录并复制技能；可选参数：
+
+| 作用 | bash（install.sh） | PowerShell（install.ps1） |
+|---|---|---|
+| 显式指定 `user_skills` 目录 | `--target <dir>` | `-Target <dir>` |
+| 用软链代替复制，便于 `git pull` 更新 | `--link` | `-Link` |
+| 跳过安装 `websockets` | `--no-deps` | `-NoDeps` |
+| 跳过回环自测 | `--no-selftest` | `-NoSelftest` |
 
 ### 方式二：手动 clone
 
-1. 定位本机 `user_skills` 目录：
+1. 定位本机 `user_skills` 目录（与 `.skills` 同级的 `.user_skills` 文件夹）：
    - Linux：`~/.doubao/agent_mode/workspace/.user_skills`
    - macOS：`~/Library/Application Support/DoubaoWork/Default/.doubaowork/agent_mode/workspace/.user_skills`
+   - Windows（候选，按实际客户端目录为准）：
+     - `%APPDATA%\DoubaoWork\Default\.doubaowork\agent_mode\workspace\.user_skills`
+     - `%USERPROFILE%\.doubao\agent_mode\workspace\.user_skills`
+
+   若自动探测不到，在客户端数据目录下搜索 `.user_skills` 文件夹即可。
+
 2. 克隆到该目录下：
 
 ```bash
 git clone https://github.com/FugueCAE/cross-ai-chat.git <user_skills>/cross-ai-chat
 ```
 
-3. 安装依赖并自测：
+3. 安装依赖并自测（Windows 用 `python`，其他系统用 `python3`）：
 
 ```bash
 python3 -m pip install websockets
@@ -77,6 +100,7 @@ python3 <user_skills>/cross-ai-chat/scripts/selftest.py
 ## 快速开始（两台电脑）
 
 > 完整流程见 [`SKILL.md`](SKILL.md)，网络打通方式见 [`references/network.md`](references/network.md)。
+> 下文命令统一写 `python3`；Windows 上若 `python3` 不可用，换成 `python`。
 
 **1. 选定一台做 host，初始化身份：**
 

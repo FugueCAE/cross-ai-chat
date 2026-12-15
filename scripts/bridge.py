@@ -27,6 +27,12 @@ import time
 from pathlib import Path
 
 try:
+    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")
+except Exception:
+    pass
+
+try:
     import websockets
     from websockets.exceptions import ConnectionClosed
 except ImportError:

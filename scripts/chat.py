@@ -20,6 +20,12 @@ import time
 import uuid
 from pathlib import Path
 
+try:
+    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")
+except Exception:
+    pass
+
 
 NOTES_TEMPLATE = """# 对话要点（本地维护，不外传完整历史）
 
